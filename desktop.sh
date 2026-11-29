@@ -23,14 +23,18 @@ EOF
 cat > "$X/xfwm4.xml" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfwm4" version="1.0"><property name="general" type="empty">
-<property name="theme" type="string" value="Default"/><property name="button_layout" type="string" value="CHM|"/><property name="use_compositing" type="bool" value="true"/><property name="show_frame_shadow" type="bool" value="true"/><property name="title_font" type="string" value="Noto Sans Bold 10"/>
+<property name="theme" type="string" value="Default"/><property name="button_layout" type="string" value="CMH|"/><property name="use_compositing" type="bool" value="false"/><property name="show_frame_shadow" type="bool" value="false"/><property name="title_font" type="string" value="Noto Sans Bold 10"/>
 </property></channel>
 EOF
 cat > "$S/gtk-3.0/gtk.css" <<'EOF'
 headerbar, .titlebar { border-radius: 11px 11px 0 0; }
 button { border-radius: 7px; }
 entry { border-radius: 7px; }
-.xfce4-panel button { border-radius: 8px; }
+.xfce4-panel button { border-radius: 8px; padding: 2px 5px; }
+.xfce4-panel { background-color: #eef2f8; color: #263247; }
+.xfce4-panel button:hover { background-color: #cbd8eb; }
+thunar .sidebar { background-color: #edf1f7; }
+
 EOF
 cat > "$X/xfce4-panel.xml" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -39,11 +43,11 @@ cat > "$X/xfce4-panel.xml" <<'EOF'
  <property name="panels" type="array">
   <value type="int" value="1"/><value type="int" value="2"/>
   <property name="panel-1" type="empty">
-   <property name="position" type="string" value="p=6;x=0;y=0"/><property name="position-locked" type="bool" value="true"/><property name="size" type="uint" value="29"/><property name="length" type="uint" value="100"/>
+   <property name="position" type="string" value="p=6;x=0;y=0"/><property name="position-locked" type="bool" value="true"/><property name="size" type="uint" value="26"/><property name="length" type="uint" value="100"/>
    <property name="plugin-ids" type="array"><value type="int" value="1"/><value type="int" value="2"/><value type="int" value="3"/><value type="int" value="4"/><value type="int" value="5"/><value type="int" value="6"/></property>
   </property>
   <property name="panel-2" type="empty">
-   <property name="position" type="string" value="p=10;x=0;y=0"/><property name="position-locked" type="bool" value="true"/><property name="size" type="uint" value="54"/><property name="length" type="uint" value="15"/><property name="length-adjust" type="bool" value="true"/><property name="autohide-behavior" type="uint" value="1"/><property name="enter-opacity" type="uint" value="100"/><property name="leave-opacity" type="uint" value="90"/>
+   <property name="position" type="string" value="p=10;x=0;y=0"/><property name="position-locked" type="bool" value="true"/><property name="size" type="uint" value="46"/><property name="length" type="uint" value="15"/><property name="length-adjust" type="bool" value="true"/><property name="autohide-behavior" type="uint" value="0"/><property name="enter-opacity" type="uint" value="100"/><property name="leave-opacity" type="uint" value="100"/>
    <property name="plugin-ids" type="array"><value type="int" value="7"/><value type="int" value="8"/><value type="int" value="9"/><value type="int" value="10"/><value type="int" value="11"/><value type="int" value="12"/></property>
   </property>
  </property>
@@ -63,7 +67,7 @@ cat > "$X/xfce4-panel.xml" <<'EOF'
  </property>
 </channel>
 EOF
-for entry in 'flex-browser|Flex Browser|firefox-esr|firefox-esr|Network;WebBrowser;' 'flex-finder|Flex Finder|thunar|system-file-manager|System;FileManager;' 'flex-settings|Configurações Flex|xfce4-settings-manager|preferences-system|Settings;' 'flex-store|Flex Store|gnome-software|system-software-install|System;PackageManager;' 'flex-appearance|Aparência Flex|flex-appearance|preferences-desktop-theme|Settings;' 'flex-about|Sobre o Múmia Flex OS|flex-about|mumia-flex|System;'; do
+for entry in 'flex-browser|Flex Browser|firefox-esr|firefox-esr|Network;WebBrowser;' 'flex-finder|Flex Finder|thunar|system-file-manager|System;FileManager;' 'flex-settings|Configurações Flex|xfce4-settings-manager|preferences-system|Settings;' 'flex-store|Flex Store|synaptic-pkexec|system-software-install|System;PackageManager;' 'flex-appearance|Aparência Flex|flex-appearance|preferences-desktop-theme|Settings;' 'flex-about|Sobre o Múmia Flex OS|flex-about|mumia-flex|System;'; do
  IFS='|' read -r id name cmd icon categories <<< "$entry"
  printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\nIcon=%s\nTerminal=false\nCategories=%s\n' "$name" "$cmd" "$icon" "$categories" > "$D/usr/share/applications/$id.desktop"
 done
@@ -84,7 +88,7 @@ fi
 EOF
 cat > "$D/usr/local/bin/flex-about" <<'EOF'
 #!/bin/sh
-zenity --info --title="Sobre o Múmia Flex OS" --text="Múmia Flex OS 1.0\nDebian 12 • 32 bits • XFCE\nInterface Flex — Português brasileiro"
+zenity --info --title="Sobre o Múmia Flex OS" --text="Múmia Flex OS 1.1\nDebian 12 • 32 bits • XFCE\nInterface Flex — Português brasileiro"
 EOF
 cat > "$D/usr/local/bin/flex-first-login" <<'EOF'
 #!/bin/sh
@@ -95,6 +99,7 @@ for i in 1 2 3 4 5; do
  keys="$(xfconf-query -c xfce4-desktop -l | grep '/last-image$' || true)"
  [ -n "$keys" ] || continue
  printf '%s\n' "$keys" | while IFS= read -r key; do xfconf-query -c xfce4-desktop -p "$key" -s /usr/share/backgrounds/mumia/aurora.svg; done
+ xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s 0 2>/dev/null || xfconf-query -c xfce4-desktop -p /desktop-icons/style -s 0 || true
  touch "$marker"
  break
 done
@@ -118,13 +123,13 @@ theme-name=Adwaita
 icon-theme-name=Papirus
 font-name=Noto Sans 11
 EOF
-printf 'Múmia Flex OS 1.0\n' > "$D/etc/issue"
+printf 'Múmia Flex OS 1.1\n' > "$D/etc/issue"
 printf 'LANG=pt_BR.UTF-8\n' > "$D/etc/default/locale"
 cat > "$D/usr/local/bin/flex-smoke" <<'EOF'
 #!/bin/sh
 set -eu
 [ "$(dpkg --print-architecture)" = i386 ]
-for app in firefox-esr thunar gnome-software xfce4-settings-manager lightdm; do command -v "$app" >/dev/null; done
+for app in firefox-esr thunar synaptic-pkexec xfce4-settings-manager lightdm; do command -v "$app" >/dev/null; done
 systemctl is-active --quiet lightdm
 printf 'FLEX_SMOKE_OK\n' > /dev/ttyS0
 EOF
@@ -141,3 +146,18 @@ WantedBy=graphical.target
 EOF
 ln -s ../flex-smoke.service "$D/etc/systemd/system/graphical.target.wants/flex-smoke.service"
 chmod 755 "$D/usr/local/bin/"flex-*
+
+mkdir -p "$D/etc/firefox-esr" "$D/etc/sysctl.d"
+cat > "$D/etc/default/zramswap" <<'EOF'
+ALGO=lz4
+PERCENT=50
+PRIORITY=100
+EOF
+cat > "$D/etc/sysctl.d/90-flex-memory.conf" <<'EOF'
+vm.swappiness=100
+vm.page-cluster=0
+EOF
+mkdir -p "$D/usr/lib/firefox-esr/distribution"
+cat > "$D/usr/lib/firefox-esr/distribution/policies.json" <<'EOF'
+{"policies":{"DisableTelemetry":true,"Preferences":{"dom.ipc.processCount":{"Value":2,"Status":"default"},"browser.sessionstore.interval":{"Value":60000,"Status":"default"}}}}
+EOF
