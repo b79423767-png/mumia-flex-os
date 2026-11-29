@@ -29,14 +29,11 @@ ristretto
 file-roller
 udisks2
 gvfs
-gnome-software
-packagekit
 firefox-esr
 firefox-esr-l10n-pt-br
 thunar
 xfce4-settings
 synaptic
-plank
 papirus-icon-theme
 network-manager-gnome
 locales
@@ -44,13 +41,12 @@ dbus-x11
 sudo
 bluez
 blueman
-cups
 zram-tools
 zenity
 EOF
 bash "$ROOT/desktop.sh" "$PWD/config/includes.chroot"
 lb build
 mkdir -p "$ROOT/dist"
-cp ./*.iso "$ROOT/dist/Mumia-Flex-OS-1.0-i386.iso"
+cp ./*.iso "$ROOT/dist/Mumia-Flex-OS-1.1-i386.iso"
 cd "$ROOT/dist"
 sha256sum *.iso > SHA256SUMS
