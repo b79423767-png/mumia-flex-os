@@ -1,10 +1,6 @@
 name: Build Mumia Flex OS
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - build.sh
-      - .github/workflows/build.yml
 permissions:
   contents: read
 jobs:
