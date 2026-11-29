@@ -1,0 +1,27 @@
+name: Publish Mumia Flex OS 1.1
+on:
+  push:
+    paths:
+      - .github/workflows/release-1.1.yml
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Mumia-Flex-OS-1.1-i386
+          run-id: 46314264321
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          gh release create v1.1 Mumia-Flex-OS-1.1-i386.iso SHA256SUMS --target ecfe2dae2e51c63530d0f94d63c5c2503a96ed91 --title "Múmia Flex OS 1.1" --prerelease --notes "Versão pública de testes para computadores de 32 bits, baseada no Debian 12 com XFCE personalizado em português brasileiro. Inclui otimizações de memória, interface leve e Synaptic. Compilação e teste automático de inicialização concluídos; desempenho e instalação em hardware real ainda precisam de validação. Experimente em modo Live antes de instalar e faça backup dos seus arquivos."
