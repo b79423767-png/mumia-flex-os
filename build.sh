@@ -4,7 +4,7 @@ export LC_ALL=C
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$ROOT/live"
 cd "$ROOT/live"
-lb config --distribution bookworm --architectures i386 --linux-flavours 686-pae --binary-images iso-hybrid --bootloaders syslinux --debian-installer live --debian-installer-gui true --archive-areas "main contrib non-free-firmware" --firmware-chroot true --firmware-binary true --bootappend-live "boot=live components locales=pt_BR.UTF-8 keyboard-layouts=br username=flex hostname=mumia-flex" --bootappend-install "locale=pt_BR.UTF-8 keymap=br" --iso-application "Mumia Flex OS" --iso-volume "MUMIA_FLEX"
+lb config --distribution bookworm --architectures i386 --linux-flavours 686-pae --binary-image iso-hybrid --bootloaders syslinux --debian-installer live --debian-installer-gui true --archive-areas "main contrib non-free-firmware" --firmware-chroot true --firmware-binary true --bootappend-live "boot=live components locales=pt_BR.UTF-8 keyboard-layouts=br username=flex hostname=mumia-flex" --bootappend-install "locale=pt_BR.UTF-8 keymap=br" --iso-application "Mumia Flex OS" --iso-volume "MUMIA_FLEX"
 mkdir -p config/package-lists config/includes.chroot
 cat > config/package-lists/flex.list.chroot <<'EOF'
 xserver-xorg
@@ -46,6 +46,7 @@ bluez
 blueman
 cups
 zram-tools
+zenity
 EOF
 bash "$ROOT/desktop.sh" "$PWD/config/includes.chroot"
 lb build
