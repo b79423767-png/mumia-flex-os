@@ -44,11 +44,13 @@ blueman
 zram-tools
 zenity
 plank
+systemd-timesyncd
+debian-installer-launcher
 python3
 EOF
 bash "$ROOT/desktop.sh" "$PWD/config/includes.chroot"
 lb build
 mkdir -p "$ROOT/dist"
-cp ./*.iso "$ROOT/dist/Mumia-Flex-OS-1.2-i386.iso"
+cp ./*.iso "$ROOT/dist/Mumia-Flex-OS-1.3-i386.iso"
 cd "$ROOT/dist"
 sha256sum *.iso > SHA256SUMS
