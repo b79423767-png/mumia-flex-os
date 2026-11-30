@@ -118,21 +118,33 @@ printf 'LANG=pt_BR.UTF-8\n' > "$D/etc/default/locale"
 cat > "$D/usr/local/bin/flex-smoke" <<'EOF'
 #!/bin/sh
 set -eu
-exec > /dev/ttyS0 2>&1
 printf 'Flex test service started\n'
 if ! /usr/local/bin/flex-image-check; then
  printf 'FLEX_SMOKE_FAILED\n'
  exit 1
 fi
 printf 'Flex image checks passed, waiting for XFCE\n'
+live_home=$(getent passwd flex | cut -d : -f 6)
+if [ -z "$live_home" ]; then
+ printf 'Live user flex was not created\nFLEX_SMOKE_FAILED\n'
+ exit 1
+fi
 for attempt in $(seq 1 180); do
- if [ -f /home/flex/.cache/flex-smoke-ok ]; then
-  systemctl is-active --quiet lightdm
-  cat /home/flex/.cache/flex-smoke.log
+ if [ "$((attempt % 15))" -eq 1 ]; then
+  printf 'LightDM state: '
+  systemctl is-active lightdm || true
+  loginctl list-sessions --no-legend || true
+ fi
+ if [ -f "$live_home/.cache/flex-smoke-ok" ]; then
+  if ! systemctl is-active --quiet lightdm; then
+   printf 'LightDM stopped after the XFCE checks\nFLEX_SMOKE_FAILED\n'
+   exit 1
+  fi
+  cat "$live_home/.cache/flex-smoke.log"
   printf 'FLEX_SMOKE_OK\n'
   exit 0
  fi
- if [ -f /home/flex/.cache/flex-smoke-failed ]; then
+ if [ -f "$live_home/.cache/flex-smoke-failed" ]; then
   break
  fi
  sleep 2
@@ -140,7 +152,7 @@ done
 printf 'Flex graphical verification timed out or failed\n'
 systemctl --no-pager status lightdm || true
 journalctl -b -u lightdm --no-pager -n 40 || true
-for file in /var/log/lightdm/lightdm.log /var/log/lightdm/x-0.log /home/flex/.cache/flex-smoke.log; do
+for file in /var/log/lightdm/lightdm.log /var/log/lightdm/x-0.log "$live_home/.cache/flex-smoke.log"; do
  if [ -r "$file" ]; then
   printf '\n--- %s ---\n' "$file"
   tail -n 60 "$file"
@@ -156,6 +168,8 @@ ConditionKernelCommandLine=flex-smoke=1
 After=live-config.service
 [Service]
 Type=simple
+StandardOutput=file:/dev/ttyS1
+StandardError=inherit
 ExecStart=/usr/local/bin/flex-smoke
 [Install]
 WantedBy=multi-user.target
@@ -295,15 +309,18 @@ exec plank
 EOF
 cat > "$D/usr/local/bin/flex-live-shortcut" <<'EOF'
 #!/bin/sh
+set -eu
 grep -qw 'boot=live' /proc/cmdline || exit 0
- desktop=$(xdg-user-dir DESKTOP)
- if [ -z "$desktop" ] || [ "$desktop" = "$HOME" ]; then
-  desktop="$HOME/Área de trabalho"
-  mkdir -p "$desktop"
-  xdg-user-dirs-update --set DESKTOP "$desktop"
- fi
+xdg-user-dirs-update
+desktop=$(xdg-user-dir DESKTOP)
+if [ -z "$desktop" ] || [ "$desktop" = "$HOME" ]; then
+ desktop="$HOME/Área de trabalho"
  mkdir -p "$desktop"
- install -m 755 /usr/share/applications/flex-install.desktop "$desktop/flex-install.desktop"
+ xdg-user-dirs-update --set DESKTOP "$desktop"
+fi
+
+mkdir -p "$desktop"
+install -m 755 /usr/share/mumia-flex/flex-install.desktop "$desktop/flex-install.desktop"
 EOF
 cat > "$D/usr/local/bin/flex-install" <<'EOF'
 #!/bin/sh
@@ -322,14 +339,14 @@ for panel_dir in "$S/xfce4/panel" "$D/etc/xdg/xfce4/panel"; do
  mkdir -p "$panel_dir/launcher-7"
  cp "$D/usr/share/applications/flex-control.desktop" "$panel_dir/launcher-7/"
 done
-cat > "$D/usr/share/applications/flex-install.desktop" <<'EOF'
+mkdir -p "$D/usr/share/mumia-flex"
+cat > "$D/usr/share/mumia-flex/flex-install.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=Instalar no disco
 Exec=flex-install
 Icon=system-software-install
 Terminal=false
-NoDisplay=true
 EOF
 for app in flex-finder flex-browser flex-store flex-settings flex-appearance flex-control; do
  printf '[PlankDockItemPreferences]\nLauncher=file:///usr/share/applications/%s.desktop\n' "$app" > "$S/plank/dock1/launchers/$app.dockitem"
@@ -364,6 +381,7 @@ wait_for_window() {
   done
   sleep 1
  done
+ printf 'Window did not appear: %s\n' "$1"
  return 1
 }
 
@@ -371,14 +389,28 @@ mkdir -p "$HOME/.cache"
 exec > "$HOME/.cache/flex-smoke.log" 2>&1
 trap 'if [ "$?" -ne 0 ]; then touch "$HOME/.cache/flex-smoke-failed"; fi' EXIT
 printf "Waiting for the desktop shortcut and Plank\n"
-for attempt in $(seq 1 30); do
- if [ -x "$(xdg-user-dir DESKTOP)/flex-install.desktop" ] && pgrep -u "$(id -u)" -x plank >/dev/null; then
+uid=$(id -u)
+for attempt in $(seq 1 45); do
+ if [ -x "$(xdg-user-dir DESKTOP)/flex-install.desktop" ] &&
+    pgrep -u "$uid" -x xfdesktop >/dev/null &&
+    pgrep -u "$uid" -x xfce4-panel >/dev/null &&
+    pgrep -u "$uid" -x plank >/dev/null; then
   break
  fi
  sleep 1
 done
-test -x "$(xdg-user-dir DESKTOP)/flex-install.desktop"
-pgrep -u "$(id -u)" -x plank >/dev/null
+shortcut="$(xdg-user-dir DESKTOP)/flex-install.desktop"
+if [ ! -x "$shortcut" ] || ! grep -qx 'Exec=flex-install' "$shortcut"; then
+ printf 'Install shortcut is missing, not executable, or points to the wrong app: %s\n' "$shortcut"
+ exit 1
+fi
+for process in xfdesktop xfce4-panel plank; do
+ if ! pgrep -u "$uid" -x "$process" >/dev/null; then
+  printf 'Desktop process did not start: %s\n' "$process"
+  exit 1
+ fi
+done
+printf 'Desktop, panel, Dock and install shortcut are ready\n'
 
 printf "Opening Thunar\n"
 thunar "$HOME" &
@@ -412,7 +444,7 @@ for file in /usr/share/backgrounds/mumia/aurora.svg \
  /usr/share/themes/Flex-Mac/xfwm4/close-active.xpm \
  /etc/xdg/xfce4/panel/launcher-7/flex-control.desktop \
  /etc/skel/.config/plank/dock1/launchers/flex-finder.dockitem \
- /usr/share/applications/flex-install.desktop; do
+ /usr/share/mumia-flex/flex-install.desktop; do
  [ -s "$file" ] || { printf 'Missing file: %s\n' "$file"; exit 1; }
 done
 EOF
