@@ -21,14 +21,14 @@ jobs:
         run: bash -n build.sh && bash -n desktop.sh
       - name: Build in Debian
         run: |
-          docker run --rm --privileged -v "$PWD:/work" -w /work debian:bookworm bash -c 'apt-get update && apt-get install -y live-build debootstrap xorriso isolinux syslinux-common ca-certificates && bash build.sh'
+          docker run --rm --privileged -v "$PWD:/work" -w /work debian:bookworm bash -c 'apt-get update && apt-get install -y live-build debootstrap xorriso isolinux syslinux-common ca-certificates python3 && bash build.sh'
       - name: Verify ISO and boot
         run: |
           sudo apt-get update
           sudo apt-get install -y xorriso qemu-system-x86
           cd dist
           sha256sum -c SHA256SUMS
-          iso=Mumia-Flex-OS-1.1-i386.iso
+          iso=Mumia-Flex-OS-1.2-i386.iso
           xorriso -indev "$iso" -report_el_torito plain
           mkdir -p "$RUNNER_TEMP/flex-live"
           xorriso -osirrox on -indev "$iso" -extract /live "$RUNNER_TEMP/flex-live"
@@ -54,7 +54,7 @@ jobs:
           retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
-          name: Mumia-Flex-OS-1.1-i386
+          name: Mumia-Flex-OS-1.2-i386
           path: dist/
           if-no-files-found: error
           retention-days: 7
