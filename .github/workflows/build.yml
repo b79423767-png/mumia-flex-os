@@ -1,4 +1,5 @@
 name: Build and validate Mumia Flex OS
+run-name: Múmia Flex OS 1.4 i386 — compilação e teste gráfico
 on:
   workflow_dispatch:
   push:
