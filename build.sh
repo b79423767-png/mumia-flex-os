@@ -10,6 +10,9 @@ cat > config/package-lists/flex.list.chroot <<'EOF'
 xserver-xorg
 xfce4
 xfce4-terminal
+xfce4-taskmanager
+xdg-user-dirs
+x11-utils
 xfce4-pulseaudio-plugin
 xfce4-power-manager
 xfce4-notifyd
@@ -51,6 +54,6 @@ EOF
 bash "$ROOT/desktop.sh" "$PWD/config/includes.chroot"
 lb build
 mkdir -p "$ROOT/dist"
-cp ./*.iso "$ROOT/dist/Mumia-Flex-OS-1.3-i386.iso"
+cp ./*.iso "$ROOT/dist/Mumia-Flex-OS-1.4-i386.iso"
 cd "$ROOT/dist"
 sha256sum *.iso > SHA256SUMS

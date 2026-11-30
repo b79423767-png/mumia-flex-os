@@ -60,7 +60,7 @@ cat > "$X/xfce4-panel.xml" <<'EOF'
  </property>
 </channel>
 EOF
-for entry in 'flex-browser|Flex Browser|firefox-esr|firefox-esr|Network;WebBrowser;' 'flex-finder|Flex Finder|thunar|system-file-manager|System;FileManager;' 'flex-settings|Configurações Flex|xfce4-settings-manager|preferences-system|Settings;' 'flex-store|Flex Store|synaptic-pkexec|system-software-install|System;PackageManager;' 'flex-appearance|Aparência Flex|flex-appearance|preferences-desktop-theme|Settings;' 'flex-about|Sobre o Múmia Flex OS|flex-about|mumia-flex|System;'; do
+for entry in 'flex-browser|Flex Browser|firefox-esr|firefox-esr|Network;WebBrowser;' 'flex-finder|Flex Finder|thunar|system-file-manager|System;FileManager;' 'flex-settings|Configurações Flex|xfce4-settings-manager|preferences-system|Settings;' 'flex-store|Flex Store|synaptic-pkexec|system-software-install|System;PackageManager;' 'flex-appearance|Aparência Flex|flex-appearance|preferences-desktop-theme|Settings;' 'flex-monitor|Monitor do sistema|xfce4-taskmanager|utilities-system-monitor|System;' 'flex-about|Sobre o Múmia Flex OS|flex-about|mumia-flex|System;'; do
  IFS='|' read -r id name cmd icon categories <<< "$entry"
  printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\nIcon=%s\nTerminal=false\nCategories=%s\n' "$name" "$cmd" "$icon" "$categories" > "$D/usr/share/applications/$id.desktop"
 done
@@ -76,16 +76,18 @@ fi
 EOF
 cat > "$D/usr/local/bin/flex-about" <<'EOF'
 #!/bin/sh
-zenity --info --title="Sobre o Múmia Flex OS" --text="Múmia Flex OS 1.3\nDebian 12 • 32 bits • XFCE\nInterface Flex — Português brasileiro"
+zenity --info --title="Sobre o Múmia Flex OS" --text="Múmia Flex OS 1.4\nDebian 12 • 32 bits • XFCE\nInterface Flex — Português brasileiro"
 EOF
 cat > "$D/usr/local/bin/flex-first-login" <<'EOF'
 #!/bin/sh
-marker="$HOME/.config/mumia-flex-initialized-1.3"
+marker="$HOME/.config/mumia-flex-initialized-1.4"
 [ -e "$marker" ] && exit 0
-for i in $(seq 1 30); do
- sleep 2
+for i in $(seq 1 10); do
  keys="$(xfconf-query -c xfce4-desktop -l | grep '/last-image$' || true)"
- [ -n "$keys" ] || continue
+ if [ -z "$keys" ]; then
+  sleep 1
+  continue
+ fi
  printf '%s\n' "$keys" | while IFS= read -r key; do xfconf-query -c xfce4-desktop -p "$key" -s /usr/share/backgrounds/mumia/aurora.svg || true; done
  xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s 2 2>/dev/null || xfconf-query -c xfce4-desktop -p /desktop-icons/style -s 2 || true
  touch "$marker"
@@ -111,13 +113,13 @@ theme-name=Adwaita
 icon-theme-name=Papirus
 font-name=Noto Sans 11
 EOF
-printf 'Múmia Flex OS 1.3\n' > "$D/etc/issue"
+printf 'Múmia Flex OS 1.4\n' > "$D/etc/issue"
 printf 'LANG=pt_BR.UTF-8\n' > "$D/etc/default/locale"
 cat > "$D/usr/local/bin/flex-smoke" <<'EOF'
 #!/bin/sh
 set -eu
 [ "$(dpkg --print-architecture)" = i386 ]
-for app in firefox-esr thunar synaptic-pkexec xfce4-settings-manager lightdm plank flex-control flex-clock debian-installer-launcher; do command -v "$app" >/dev/null; done
+for app in firefox-esr thunar synaptic-pkexec xfce4-settings-manager lightdm plank flex-control flex-clock flex-install debian-installer-launcher mousepad ristretto file-roller xfce4-taskmanager nm-connection-editor pavucontrol blueman-manager xfce4-display-settings xfce4-power-manager-settings; do command -v "$app" >/dev/null; done
 for file in /usr/share/backgrounds/mumia/aurora.svg \
  /usr/share/icons/hicolor/scalable/apps/mumia-flex.svg \
  /usr/share/themes/Flex-Mac/xfwm4/close-active.xpm \
@@ -127,6 +129,14 @@ for file in /usr/share/backgrounds/mumia/aurora.svg \
  [ -s "$file" ]
 done
 systemctl is-active --quiet lightdm
+for attempt in $(seq 1 120); do
+ if [ -f /home/flex/.cache/flex-smoke-ok ]; then
+  printf 'FLEX_GRAPHICAL_OK\\n' > /dev/ttyS0
+  break
+ fi
+ sleep 2
+done
+[ -f /home/flex/.cache/flex-smoke-ok ]
 printf 'FLEX_SMOKE_OK\n' > /dev/ttyS0
 EOF
 cat > "$D/etc/systemd/system/flex-smoke.service" <<'EOF'
@@ -150,12 +160,38 @@ PERCENT=50
 PRIORITY=100
 EOF
 cat > "$D/etc/sysctl.d/90-flex-memory.conf" <<'EOF'
-vm.swappiness=100
+vm.swappiness=120
 vm.page-cluster=0
 EOF
 mkdir -p "$D/usr/lib/firefox-esr/distribution"
 cat > "$D/usr/lib/firefox-esr/distribution/policies.json" <<'EOF'
-{"policies":{"DisableTelemetry":true,"Preferences":{"dom.ipc.processCount":{"Value":2,"Status":"default"},"browser.sessionstore.interval":{"Value":60000,"Status":"default"}}}}
+{
+  "policies": {
+    "DisableTelemetry": true,
+    "FirefoxHome": {
+      "TopSites": false,
+      "SponsoredTopSites": false,
+      "Highlights": false,
+      "Pocket": false,
+      "SponsoredPocket": false,
+      "Snippets": false
+    },
+    "Preferences": {
+      "dom.ipc.processCount": {
+        "Value": 2,
+        "Status": "default"
+      },
+      "dom.ipc.processCount.webIsolated": {
+        "Value": 2,
+        "Status": "default"
+      },
+      "browser.sessionstore.interval": {
+        "Value": 60000,
+        "Status": "default"
+      }
+    }
+  }
+}
 EOF
 
 # Lightweight original traffic-light window decorations.
@@ -190,11 +226,11 @@ mkdir -p "$D/etc/xdg/xfce4/xfconf/xfce-perchannel-xml" "$D/etc/xdg/autostart"
 cp "$X/"*.xml "$D/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/"
 cp "$S/autostart/flex-first-login.desktop" "$D/etc/xdg/autostart/"
 
-# Flex 1.3 desktop enhancements
+# Flex 1.4 desktop enhancements
 mkdir -p "$D/usr/local/bin" "$S/autostart" "$S/plank/dock1/launchers"
 cat > "$D/usr/local/bin/flex-control" <<'EOF'
 #!/bin/sh
-choice=$(zenity --list --title="Central de controle Flex" --column="Configuração" "Wi-Fi e rede" "Som" "Bluetooth" "Data e hora" "Aparência" "Tela" "Energia" --height=340 --width=330) || exit 0
+choice=$(zenity --list --title="Central de controle Flex" --column="Configuração" "Wi-Fi e rede" "Som" "Bluetooth" "Data e hora" "Aparência" "Tela" "Energia" "Desempenho" --height=400 --width=330) || exit 0
 case "$choice" in
  "Wi-Fi e rede") exec nm-connection-editor;;
  Som) exec pavucontrol;;
@@ -203,7 +239,19 @@ case "$choice" in
  Aparência) exec flex-appearance;;
  Tela) exec xfce4-display-settings;;
  Energia) exec xfce4-power-manager-settings;;
+ Desempenho) exec flex-performance;;
 esac
+EOF
+cat > "$D/usr/local/bin/flex-performance" <<'EOF'
+#!/bin/sh
+mode=$(zenity --list --title="Desempenho" --column="Modo" "Visual Flex" "Leve (sem transparências)" --height=220) || exit 0
+case "$mode" in
+ "Visual Flex") enabled=true;;
+ "Leve (sem transparências)") enabled=false;;
+ *) exit 0;;
+esac
+xfconf-query -c xfwm4 -p /general/use_compositing -s "$enabled" ||
+ xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s "$enabled"
 EOF
 cat > "$D/usr/local/bin/flex-clock" <<'EOF'
 #!/bin/sh
@@ -233,7 +281,11 @@ if [ ! -e "$dock/.flex-configured" ]; then
   touch "$dock/.flex-configured"
  fi
 fi
-if grep -qw 'boot=live' /proc/cmdline && command -v debian-installer-launcher >/dev/null; then
+exec plank
+EOF
+cat > "$D/usr/local/bin/flex-live-shortcut" <<'EOF'
+#!/bin/sh
+grep -qw 'boot=live' /proc/cmdline || exit 0
  desktop=$(xdg-user-dir DESKTOP)
  if [ -z "$desktop" ] || [ "$desktop" = "$HOME" ]; then
   desktop="$HOME/Área de trabalho"
@@ -242,8 +294,15 @@ if grep -qw 'boot=live' /proc/cmdline && command -v debian-installer-launcher >/
  fi
  mkdir -p "$desktop"
  install -m 755 /usr/share/applications/flex-install.desktop "$desktop/flex-install.desktop"
+EOF
+cat > "$D/usr/local/bin/flex-install" <<'EOF'
+#!/bin/sh
+if grep -qw 'boot=live' /proc/cmdline && command -v debian-installer-launcher >/dev/null; then
+ if debian-installer-launcher live; then
+  exit 0
+ fi
 fi
-exec plank
+exec zenity --error --title="Instalar no disco" --text="O instalador não abriu nesta sessão. Reinicie pelo pendrive e escolha Instalação gráfica no menu de boot."
 EOF
 for entry in 'flex-control|Central de controle|flex-control|preferences-system' 'flex-clock|Data e hora|flex-clock|preferences-system-time'; do
  IFS='|' read -r id name cmd icon <<< "$entry"
@@ -257,7 +316,7 @@ cat > "$D/usr/share/applications/flex-install.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=Instalar no disco
-Exec=debian-installer-launcher
+Exec=flex-install
 Icon=system-software-install
 Terminal=false
 NoDisplay=true
@@ -272,5 +331,56 @@ Name=Flex Dock
 Exec=flex-session
 OnlyShowIn=XFCE;
 EOF
-cp "$S/autostart/flex-session.desktop" "$D/etc/xdg/autostart/"
+cat > "$S/autostart/flex-live-shortcut.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Atalho de instalação Flex
+Exec=flex-live-shortcut
+OnlyShowIn=XFCE;
+EOF
+cp "$S/autostart/flex-session.desktop" "$S/autostart/flex-live-shortcut.desktop" "$D/etc/xdg/autostart/"
 chmod 755 "$D/usr/local/bin/"flex-*
+cat > "$D/usr/local/bin/flex-graphical-smoke" <<'EOF'
+#!/bin/sh
+set -eu
+grep -qw 'flex-smoke=1' /proc/cmdline || exit 0
+
+wait_for_window() {
+ for attempt in $(seq 1 75); do
+  for window in $(xprop -root _NET_CLIENT_LIST | grep -o '0x[0-9a-fA-F]*'); do
+   if xprop -id "$window" WM_CLASS | grep -qi "$1"; then
+    return 0
+   fi
+  done
+  sleep 1
+ done
+ return 1
+}
+
+mkdir -p "$HOME/.cache"
+exec >> "$HOME/.cache/flex-smoke.log" 2>&1
+for attempt in $(seq 1 30); do
+ if [ -x "$(xdg-user-dir DESKTOP)/flex-install.desktop" ] && pgrep -u "$(id -u)" -x plank >/dev/null; then
+  break
+ fi
+ sleep 1
+done
+test -x "$(xdg-user-dir DESKTOP)/flex-install.desktop"
+pgrep -u "$(id -u)" -x plank >/dev/null
+
+thunar "$HOME" &
+wait_for_window thunar
+mousepad &
+wait_for_window mousepad
+firefox-esr about:blank &
+wait_for_window firefox
+touch "$HOME/.cache/flex-smoke-ok"
+EOF
+chmod 755 "$D/usr/local/bin/flex-graphical-smoke"
+cat > "$D/etc/xdg/autostart/flex-graphical-smoke.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Teste da sessão Flex
+Exec=flex-graphical-smoke
+OnlyShowIn=XFCE;
+EOF
