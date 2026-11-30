@@ -1,0 +1,32 @@
+name: Publish Mumia Flex OS 1.3 Beta
+on:
+  push:
+    branches:
+      - fix/flex-1.3-desktop
+    paths:
+      - .github/workflows/release-1.3.yml
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Mumia-Flex-OS-1.3-i386
+          run-id: 46338317906
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          gh release create v1.3 Mumia-Flex-OS-1.3-i386.iso SHA256SUMS \
+            --target ba410ce9b4f6060de608bba925bbb0126ac06642 \
+            --title "Múmia Flex OS 1.3 Beta" --prerelease \
+            --notes "ISO de teste para computadores de 32 bits. Inclui tema Flex-Mac, ícones Papirus, papel de parede Aurora, Dock com ampliação, central de controle, ajuste de data e hora e atalho Instalar no disco no modo Live. Aprovada no teste automático de inicialização em uma máquina virtual com 2 GB de RAM. A interface ainda precisa de validação visual e as animações de abertura e minimização estão pendentes."
