@@ -119,16 +119,12 @@ cat > "$D/usr/local/bin/flex-smoke" <<'EOF'
 #!/bin/sh
 set -eu
 exec > /dev/ttyS0 2>&1
-[ "$(dpkg --print-architecture)" = i386 ]
-for app in firefox-esr thunar synaptic-pkexec xfce4-settings-manager lightdm plank flex-control flex-clock flex-install debian-installer-launcher mousepad ristretto file-roller xfce4-taskmanager nm-connection-editor pavucontrol blueman-manager xfce4-display-settings xfce4-power-manager-settings; do command -v "$app" >/dev/null; done
-for file in /usr/share/backgrounds/mumia/aurora.svg \
- /usr/share/icons/hicolor/scalable/apps/mumia-flex.svg \
- /usr/share/themes/Flex-Mac/xfwm4/close-active.xpm \
- /etc/xdg/xfce4/panel/launcher-7/flex-control.desktop \
- /etc/skel/.config/plank/dock1/launchers/flex-finder.dockitem \
- /usr/share/applications/flex-install.desktop; do
- [ -s "$file" ]
-done
+printf 'Flex test service started\n'
+if ! /usr/local/bin/flex-image-check; then
+ printf 'FLEX_SMOKE_FAILED\n'
+ exit 1
+fi
+printf 'Flex image checks passed, waiting for XFCE\n'
 for attempt in $(seq 1 180); do
  if [ -f /home/flex/.cache/flex-smoke-ok ]; then
   systemctl is-active --quiet lightdm
@@ -403,3 +399,21 @@ Name=Teste da sessão Flex
 Exec=flex-graphical-smoke
 OnlyShowIn=XFCE;
 EOF
+cat > "$D/usr/local/bin/flex-image-check" <<'EOF'
+#!/bin/sh
+set -eu
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+[ "$(dpkg --print-architecture)" = i386 ]
+for app in firefox-esr thunar synaptic-pkexec xfce4-settings-manager lightdm plank flex-control flex-clock flex-install debian-installer-launcher mousepad ristretto file-roller xfce4-taskmanager nm-connection-editor pavucontrol blueman-manager xfce4-display-settings xfce4-power-manager-settings; do
+ command -v "$app" >/dev/null || { printf 'Missing command: %s\n' "$app"; exit 1; }
+done
+for file in /usr/share/backgrounds/mumia/aurora.svg \
+ /usr/share/icons/hicolor/scalable/apps/mumia-flex.svg \
+ /usr/share/themes/Flex-Mac/xfwm4/close-active.xpm \
+ /etc/xdg/xfce4/panel/launcher-7/flex-control.desktop \
+ /etc/skel/.config/plank/dock1/launchers/flex-finder.dockitem \
+ /usr/share/applications/flex-install.desktop; do
+ [ -s "$file" ] || { printf 'Missing file: %s\n' "$file"; exit 1; }
+done
+EOF
+chmod 755 "$D/usr/local/bin/flex-image-check"

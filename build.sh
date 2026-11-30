@@ -52,6 +52,12 @@ debian-installer-launcher
 python3
 EOF
 bash "$ROOT/desktop.sh" "$PWD/config/includes.chroot"
+mkdir -p config/hooks/live
+cat > config/hooks/live/0990-flex-image-check.hook.chroot <<'EOF'
+#!/bin/sh
+exec /usr/local/bin/flex-image-check
+EOF
+chmod 755 config/hooks/live/0990-flex-image-check.hook.chroot
 lb build
 mkdir -p "$ROOT/dist"
 cp ./*.iso "$ROOT/dist/Mumia-Flex-OS-1.4-i386.iso"
