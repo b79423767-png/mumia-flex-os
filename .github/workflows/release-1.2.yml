@@ -1,0 +1,27 @@
+name: Publish Mumia Flex OS 1.2
+on:
+  push:
+    paths:
+      - .github/workflows/release-1.2.yml
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Mumia-Flex-OS-1.2-i386
+          run-id: 46334207890
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          gh release create v1.2 Mumia-Flex-OS-1.2-i386.iso SHA256SUMS --target feb885a50870e12c592712e34cd674d6989d795c --title "Múmia Flex OS 1.2" --prerelease --notes "Beta pública para computadores de 32 bits. Inclui tema de janelas inspirado no macOS e alterações na barra superior e no Dock. Animações e central de controle ainda em desenvolvimento. Teste automático de inicialização aprovado; interface e hardware real ainda precisam de validação. Teste em modo Live e faça backup antes de instalar."
