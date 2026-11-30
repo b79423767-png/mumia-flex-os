@@ -23,7 +23,7 @@ EOF
 cat > "$X/xfwm4.xml" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfwm4" version="1.0"><property name="general" type="empty">
-<property name="theme" type="string" value="Flex-Mac"/><property name="button_layout" type="string" value="CHM|"/><property name="use_compositing" type="bool" value="true"/><property name="show_frame_shadow" type="bool" value="false"/><property name="title_font" type="string" value="Noto Sans Bold 10"/>
+<property name="theme" type="string" value="Flex-Mac"/><property name="button_layout" type="string" value="CHM|"/><property name="use_compositing" type="bool" value="true"/><property name="show_frame_shadow" type="bool" value="true"/><property name="frame_opacity" type="int" value="95"/><property name="title_font" type="string" value="Noto Sans Bold 10"/>
 </property></channel>
 EOF
 cat > "$S/gtk-3.0/gtk.css" <<'EOF'
@@ -31,7 +31,9 @@ headerbar, .titlebar { border-radius: 11px 11px 0 0; }
 button { border-radius: 7px; }
 entry { border-radius: 7px; }
 .xfce4-panel button { border-radius: 8px; padding: 2px 5px; }
-.xfce4-panel { background-color: #eef2f8; color: #263247; }
+.xfce4-panel { background-color: rgba(238, 242, 248, 0.9); color: #263247; }
+.xfce4-panel .tasklist { background-color: transparent; }
+.xfce4-panel button:checked { background-color: #d4ddf0; }
 .xfce4-panel button:hover { background-color: #cbd8eb; }
 thunar .sidebar { background-color: #edf1f7; }
 
@@ -41,14 +43,10 @@ cat > "$X/xfce4-panel.xml" <<'EOF'
 <channel name="xfce4-panel" version="1.0">
  <property name="configver" type="int" value="2"/>
  <property name="panels" type="array">
-  <value type="int" value="1"/><value type="int" value="2"/>
+  <value type="int" value="1"/>
   <property name="panel-1" type="empty">
    <property name="position" type="string" value="p=6;x=0;y=0"/><property name="position-locked" type="bool" value="true"/><property name="size" type="uint" value="24"/><property name="length" type="uint" value="100"/>
-   <property name="plugin-ids" type="array"><value type="int" value="1"/><value type="int" value="2"/><value type="int" value="3"/><value type="int" value="4"/><value type="int" value="5"/><value type="int" value="6"/></property>
-  </property>
-  <property name="panel-2" type="empty">
-   <property name="position" type="string" value="p=10;x=0;y=0"/><property name="position-locked" type="bool" value="true"/><property name="size" type="uint" value="46"/><property name="length" type="uint" value="15"/><property name="length-adjust" type="bool" value="true"/><property name="autohide-behavior" type="uint" value="0"/><property name="enter-opacity" type="uint" value="100"/><property name="leave-opacity" type="uint" value="100"/>
-   <property name="plugin-ids" type="array"><value type="int" value="7"/><value type="int" value="8"/><value type="int" value="9"/><value type="int" value="10"/><value type="int" value="11"/><value type="int" value="12"/></property>
+   <property name="plugin-ids" type="array"><value type="int" value="1"/><value type="int" value="2"/><value type="int" value="3"/><value type="int" value="4"/><value type="int" value="5"/><value type="int" value="7"/><value type="int" value="6"/></property>
   </property>
  </property>
  <property name="plugins" type="empty">
@@ -58,23 +56,13 @@ cat > "$X/xfce4-panel.xml" <<'EOF'
   <property name="plugin-4" type="string" value="systray"/>
   <property name="plugin-5" type="string" value="clock"><property name="digital-format" type="string" value="%a %d %b  %H:%M"/></property>
   <property name="plugin-6" type="string" value="actions"/>
-  <property name="plugin-7" type="string" value="showdesktop"/>
-  <property name="plugin-8" type="string" value="launcher"><property name="items" type="array"><value type="string" value="flex-finder.desktop"/></property></property>
-  <property name="plugin-9" type="string" value="launcher"><property name="items" type="array"><value type="string" value="flex-browser.desktop"/></property></property>
-  <property name="plugin-10" type="string" value="launcher"><property name="items" type="array"><value type="string" value="flex-store.desktop"/></property></property>
-  <property name="plugin-11" type="string" value="launcher"><property name="items" type="array"><value type="string" value="flex-settings.desktop"/></property></property>
-  <property name="plugin-12" type="string" value="launcher"><property name="items" type="array"><value type="string" value="flex-appearance.desktop"/></property></property>
+  <property name="plugin-7" type="string" value="launcher"><property name="items" type="array"><value type="string" value="flex-control.desktop"/></property></property>
  </property>
 </channel>
 EOF
 for entry in 'flex-browser|Flex Browser|firefox-esr|firefox-esr|Network;WebBrowser;' 'flex-finder|Flex Finder|thunar|system-file-manager|System;FileManager;' 'flex-settings|Configurações Flex|xfce4-settings-manager|preferences-system|Settings;' 'flex-store|Flex Store|synaptic-pkexec|system-software-install|System;PackageManager;' 'flex-appearance|Aparência Flex|flex-appearance|preferences-desktop-theme|Settings;' 'flex-about|Sobre o Múmia Flex OS|flex-about|mumia-flex|System;'; do
  IFS='|' read -r id name cmd icon categories <<< "$entry"
  printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\nIcon=%s\nTerminal=false\nCategories=%s\n' "$name" "$cmd" "$icon" "$categories" > "$D/usr/share/applications/$id.desktop"
-done
-for pair in '8 flex-finder' '9 flex-browser' '10 flex-store' '11 flex-settings' '12 flex-appearance'; do
- read -r number app <<< "$pair"
- mkdir -p "$S/xfce4/panel/launcher-$number"
- cp "$D/usr/share/applications/$app.desktop" "$S/xfce4/panel/launcher-$number/"
 done
 cat > "$D/usr/local/bin/flex-appearance" <<'EOF'
 #!/bin/sh
@@ -129,7 +117,15 @@ cat > "$D/usr/local/bin/flex-smoke" <<'EOF'
 #!/bin/sh
 set -eu
 [ "$(dpkg --print-architecture)" = i386 ]
-for app in firefox-esr thunar synaptic-pkexec xfce4-settings-manager lightdm; do command -v "$app" >/dev/null; done
+for app in firefox-esr thunar synaptic-pkexec xfce4-settings-manager lightdm plank flex-control flex-clock debian-installer-launcher; do command -v "$app" >/dev/null; done
+for file in /usr/share/backgrounds/mumia/aurora.svg \
+ /usr/share/icons/hicolor/scalable/apps/mumia-flex.svg \
+ /usr/share/themes/Flex-Mac/xfwm4/close-active.xpm \
+ /etc/xdg/xfce4/panel/launcher-7/flex-control.desktop \
+ /etc/skel/.config/plank/dock1/launchers/flex-finder.dockitem \
+ /usr/share/applications/flex-install.desktop; do
+ [ -s "$file" ]
+done
 systemctl is-active --quiet lightdm
 printf 'FLEX_SMOKE_OK\n' > /dev/ttyS0
 EOF
@@ -190,9 +186,8 @@ for button,color in [('close','#ff5f57'),('hide','#febc2e'),('maximize','#28c840
         xpm(button+'-'+state,rows,{'.':'None','o': '#bcbcbc' if 'inactive' in state else color})
 PY
 # System-wide defaults also apply to users created by the installer.
-mkdir -p "$D/etc/xdg/xfce4/xfconf/xfce-perchannel-xml" "$D/etc/xdg/autostart" "$D/etc/xdg/xfce4/panel"
+mkdir -p "$D/etc/xdg/xfce4/xfconf/xfce-perchannel-xml" "$D/etc/xdg/autostart"
 cp "$X/"*.xml "$D/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/"
-cp -r "$S/xfce4/panel/"* "$D/etc/xdg/xfce4/panel/"
 cp "$S/autostart/flex-first-login.desktop" "$D/etc/xdg/autostart/"
 
 # Flex 1.3 desktop enhancements
@@ -224,24 +219,39 @@ esac
 EOF
 cat > "$D/usr/local/bin/flex-session" <<'EOF'
 #!/bin/sh
-sleep 3
-xfconf-query -c xfce4-panel -p /panels -n -a -t int -s 1 || true
-xfconf-query -c xfwm4 -p /general/use_compositing -s true || true
-xfconf-query -c xfwm4 -p /general/frame_opacity -n -t int -s 95 || true
-gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ zoom-enabled true || true
-gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ zoom-percent 130 || true
-gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ icon-size 40 || true
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
+dock="$config_dir/plank/dock1"
+if [ ! -d "$dock/launchers" ]; then
+ mkdir -p "$dock"
+ cp -R /etc/skel/.config/plank/dock1/launchers "$dock/"
+fi
+schema=net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/
+if [ ! -e "$dock/.flex-configured" ]; then
+ if gsettings set "$schema" zoom-enabled true &&
+    gsettings set "$schema" zoom-percent 130 &&
+    gsettings set "$schema" icon-size 40; then
+  touch "$dock/.flex-configured"
+ fi
+fi
 if grep -qw 'boot=live' /proc/cmdline && command -v debian-installer-launcher >/dev/null; then
  desktop=$(xdg-user-dir DESKTOP)
+ if [ -z "$desktop" ] || [ "$desktop" = "$HOME" ]; then
+  desktop="$HOME/Área de trabalho"
+  mkdir -p "$desktop"
+  xdg-user-dirs-update --set DESKTOP "$desktop"
+ fi
  mkdir -p "$desktop"
- cp /usr/share/applications/flex-install.desktop "$desktop/"
- chmod +x "$desktop/flex-install.desktop"
+ install -m 755 /usr/share/applications/flex-install.desktop "$desktop/flex-install.desktop"
 fi
 exec plank
 EOF
 for entry in 'flex-control|Central de controle|flex-control|preferences-system' 'flex-clock|Data e hora|flex-clock|preferences-system-time'; do
  IFS='|' read -r id name cmd icon <<< "$entry"
  printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\nIcon=%s\nTerminal=false\nCategories=Settings;\n' "$name" "$cmd" "$icon" > "$D/usr/share/applications/$id.desktop"
+done
+for panel_dir in "$S/xfce4/panel" "$D/etc/xdg/xfce4/panel"; do
+ mkdir -p "$panel_dir/launcher-7"
+ cp "$D/usr/share/applications/flex-control.desktop" "$panel_dir/launcher-7/"
 done
 cat > "$D/usr/share/applications/flex-install.desktop" <<'EOF'
 [Desktop Entry]
@@ -252,7 +262,7 @@ Icon=system-software-install
 Terminal=false
 NoDisplay=true
 EOF
-for app in flex-finder flex-browser flex-store flex-settings flex-control; do
+for app in flex-finder flex-browser flex-store flex-settings flex-appearance flex-control; do
  printf '[PlankDockItemPreferences]\nLauncher=file:///usr/share/applications/%s.desktop\n' "$app" > "$S/plank/dock1/launchers/$app.dockitem"
 done
 cat > "$S/autostart/flex-session.desktop" <<'EOF'
