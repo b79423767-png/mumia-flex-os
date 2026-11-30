@@ -23,7 +23,7 @@ EOF
 cat > "$X/xfwm4.xml" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfwm4" version="1.0"><property name="general" type="empty">
-<property name="theme" type="string" value="Default"/><property name="button_layout" type="string" value="CMH|"/><property name="use_compositing" type="bool" value="false"/><property name="show_frame_shadow" type="bool" value="false"/><property name="title_font" type="string" value="Noto Sans Bold 10"/>
+<property name="theme" type="string" value="Flex-Mac"/><property name="button_layout" type="string" value="CHM|"/><property name="use_compositing" type="bool" value="false"/><property name="show_frame_shadow" type="bool" value="false"/><property name="title_font" type="string" value="Noto Sans Bold 10"/>
 </property></channel>
 EOF
 cat > "$S/gtk-3.0/gtk.css" <<'EOF'
@@ -43,7 +43,7 @@ cat > "$X/xfce4-panel.xml" <<'EOF'
  <property name="panels" type="array">
   <value type="int" value="1"/><value type="int" value="2"/>
   <property name="panel-1" type="empty">
-   <property name="position" type="string" value="p=6;x=0;y=0"/><property name="position-locked" type="bool" value="true"/><property name="size" type="uint" value="26"/><property name="length" type="uint" value="100"/>
+   <property name="position" type="string" value="p=6;x=0;y=0"/><property name="position-locked" type="bool" value="true"/><property name="size" type="uint" value="24"/><property name="length" type="uint" value="100"/>
    <property name="plugin-ids" type="array"><value type="int" value="1"/><value type="int" value="2"/><value type="int" value="3"/><value type="int" value="4"/><value type="int" value="5"/><value type="int" value="6"/></property>
   </property>
   <property name="panel-2" type="empty">
@@ -88,17 +88,17 @@ fi
 EOF
 cat > "$D/usr/local/bin/flex-about" <<'EOF'
 #!/bin/sh
-zenity --info --title="Sobre o Múmia Flex OS" --text="Múmia Flex OS 1.1\nDebian 12 • 32 bits • XFCE\nInterface Flex — Português brasileiro"
+zenity --info --title="Sobre o Múmia Flex OS" --text="Múmia Flex OS 1.2\nDebian 12 • 32 bits • XFCE\nInterface Flex — Português brasileiro"
 EOF
 cat > "$D/usr/local/bin/flex-first-login" <<'EOF'
 #!/bin/sh
-marker="$HOME/.config/mumia-flex-initialized"
+marker="$HOME/.config/mumia-flex-initialized-1.2"
 [ -e "$marker" ] && exit 0
-for i in 1 2 3 4 5; do
+for i in $(seq 1 30); do
  sleep 2
  keys="$(xfconf-query -c xfce4-desktop -l | grep '/last-image$' || true)"
  [ -n "$keys" ] || continue
- printf '%s\n' "$keys" | while IFS= read -r key; do xfconf-query -c xfce4-desktop -p "$key" -s /usr/share/backgrounds/mumia/aurora.svg; done
+ printf '%s\n' "$keys" | while IFS= read -r key; do xfconf-query -c xfce4-desktop -p "$key" -s /usr/share/backgrounds/mumia/aurora.svg || true; done
  xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s 0 2>/dev/null || xfconf-query -c xfce4-desktop -p /desktop-icons/style -s 0 || true
  touch "$marker"
  break
@@ -123,7 +123,7 @@ theme-name=Adwaita
 icon-theme-name=Papirus
 font-name=Noto Sans 11
 EOF
-printf 'Múmia Flex OS 1.1\n' > "$D/etc/issue"
+printf 'Múmia Flex OS 1.2\n' > "$D/etc/issue"
 printf 'LANG=pt_BR.UTF-8\n' > "$D/etc/default/locale"
 cat > "$D/usr/local/bin/flex-smoke" <<'EOF'
 #!/bin/sh
@@ -161,3 +161,36 @@ mkdir -p "$D/usr/lib/firefox-esr/distribution"
 cat > "$D/usr/lib/firefox-esr/distribution/policies.json" <<'EOF'
 {"policies":{"DisableTelemetry":true,"Preferences":{"dom.ipc.processCount":{"Value":2,"Status":"default"},"browser.sessionstore.interval":{"Value":60000,"Status":"default"}}}}
 EOF
+
+# Lightweight original traffic-light window decorations.
+T="$D/usr/share/themes/Flex-Mac/xfwm4"
+mkdir -p "$T"
+cat > "$T/themerc" <<'EOF'
+active_text_color=#303030
+inactive_text_color=#777777
+title_alignment=center
+button_offset=8
+button_spacing=5
+full_width_title=true
+EOF
+python3 - "$T" <<'PY'
+import sys, pathlib
+p=pathlib.Path(sys.argv[1])
+def xpm(name, rows, colors):
+    w=len(rows[0]); h=len(rows)
+    (p/(name+'.xpm')).write_text('/* XPM */\nstatic char * image[] = {\n'+',\n'.join('"'+v+'"' for v in [f'{w} {h} {len(colors)} 1']+[f'{k} c {v}' for k,v in colors.items()]+rows)+'\n};\n')
+for state,bg in [('active','#eeeeee'),('inactive','#e4e4e4')]:
+    for n in ['title-1','title-2','title-3','title-4','title-5','top-left','top-right']:
+        xpm(n+'-'+state,['.'*8]*28,{'.':bg})
+    for n in ['left','right','bottom','bottom-left','bottom-right']:
+        xpm(n+'-'+state,['.']*3,{'.':bg})
+for button,color in [('close','#ff5f57'),('hide','#febc2e'),('maximize','#28c840'),('menu','#999999'),('shade','#999999'),('stick','#999999')]:
+    for state in ['active','inactive','prelight','pressed','toggled-active','toggled-inactive','toggled-prelight','toggled-pressed']:
+        rows=[''.join('o' if (x-7.5)**2+(y-13.5)**2<=36 else '.' for x in range(16)) for y in range(28)]
+        xpm(button+'-'+state,rows,{'.':'None','o': '#bcbcbc' if 'inactive' in state else color})
+PY
+# System-wide defaults also apply to users created by the installer.
+mkdir -p "$D/etc/xdg/xfce4/xfconf/xfce-perchannel-xml" "$D/etc/xdg/autostart" "$D/etc/xdg/xfce4/panel"
+cp "$X/"*.xml "$D/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/"
+cp -r "$S/xfce4/panel/"* "$D/etc/xdg/xfce4/panel/"
+cp "$S/autostart/flex-first-login.desktop" "$D/etc/xdg/autostart/"
