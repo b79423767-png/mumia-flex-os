@@ -23,7 +23,7 @@ EOF
 cat > "$X/xfwm4.xml" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfwm4" version="1.0"><property name="general" type="empty">
-<property name="theme" type="string" value="Flex-Mac"/><property name="button_layout" type="string" value="CHM|"/><property name="use_compositing" type="bool" value="false"/><property name="show_frame_shadow" type="bool" value="false"/><property name="title_font" type="string" value="Noto Sans Bold 10"/>
+<property name="theme" type="string" value="Flex-Mac"/><property name="button_layout" type="string" value="CHM|"/><property name="use_compositing" type="bool" value="true"/><property name="show_frame_shadow" type="bool" value="false"/><property name="title_font" type="string" value="Noto Sans Bold 10"/>
 </property></channel>
 EOF
 cat > "$S/gtk-3.0/gtk.css" <<'EOF'
@@ -88,18 +88,18 @@ fi
 EOF
 cat > "$D/usr/local/bin/flex-about" <<'EOF'
 #!/bin/sh
-zenity --info --title="Sobre o Múmia Flex OS" --text="Múmia Flex OS 1.2\nDebian 12 • 32 bits • XFCE\nInterface Flex — Português brasileiro"
+zenity --info --title="Sobre o Múmia Flex OS" --text="Múmia Flex OS 1.3\nDebian 12 • 32 bits • XFCE\nInterface Flex — Português brasileiro"
 EOF
 cat > "$D/usr/local/bin/flex-first-login" <<'EOF'
 #!/bin/sh
-marker="$HOME/.config/mumia-flex-initialized-1.2"
+marker="$HOME/.config/mumia-flex-initialized-1.3"
 [ -e "$marker" ] && exit 0
 for i in $(seq 1 30); do
  sleep 2
  keys="$(xfconf-query -c xfce4-desktop -l | grep '/last-image$' || true)"
  [ -n "$keys" ] || continue
  printf '%s\n' "$keys" | while IFS= read -r key; do xfconf-query -c xfce4-desktop -p "$key" -s /usr/share/backgrounds/mumia/aurora.svg || true; done
- xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s 0 2>/dev/null || xfconf-query -c xfce4-desktop -p /desktop-icons/style -s 0 || true
+ xfconf-query -c xfce4-desktop -p /desktop-icons/style -n -t int -s 2 2>/dev/null || xfconf-query -c xfce4-desktop -p /desktop-icons/style -s 2 || true
  touch "$marker"
  break
 done
@@ -123,7 +123,7 @@ theme-name=Adwaita
 icon-theme-name=Papirus
 font-name=Noto Sans 11
 EOF
-printf 'Múmia Flex OS 1.2\n' > "$D/etc/issue"
+printf 'Múmia Flex OS 1.3\n' > "$D/etc/issue"
 printf 'LANG=pt_BR.UTF-8\n' > "$D/etc/default/locale"
 cat > "$D/usr/local/bin/flex-smoke" <<'EOF'
 #!/bin/sh
@@ -194,3 +194,73 @@ mkdir -p "$D/etc/xdg/xfce4/xfconf/xfce-perchannel-xml" "$D/etc/xdg/autostart" "$
 cp "$X/"*.xml "$D/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/"
 cp -r "$S/xfce4/panel/"* "$D/etc/xdg/xfce4/panel/"
 cp "$S/autostart/flex-first-login.desktop" "$D/etc/xdg/autostart/"
+
+# Flex 1.3 desktop enhancements
+mkdir -p "$D/usr/local/bin" "$S/autostart" "$S/plank/dock1/launchers"
+cat > "$D/usr/local/bin/flex-control" <<'EOF'
+#!/bin/sh
+choice=$(zenity --list --title="Central de controle Flex" --column="Configuração" "Wi-Fi e rede" "Som" "Bluetooth" "Data e hora" "Aparência" "Tela" "Energia" --height=340 --width=330) || exit 0
+case "$choice" in
+ "Wi-Fi e rede") exec nm-connection-editor;;
+ Som) exec pavucontrol;;
+ Bluetooth) exec blueman-manager;;
+ "Data e hora") exec flex-clock;;
+ Aparência) exec flex-appearance;;
+ Tela) exec xfce4-display-settings;;
+ Energia) exec xfce4-power-manager-settings;;
+esac
+EOF
+cat > "$D/usr/local/bin/flex-clock" <<'EOF'
+#!/bin/sh
+choice=$(zenity --list --title="Data e hora" --column="Opção" "Sincronizar automaticamente" "Ajustar data e hora" "Fuso horário de Brasília") || exit 0
+case "$choice" in
+ "Sincronizar automaticamente") pkexec timedatectl set-ntp true;;
+ "Fuso horário de Brasília") pkexec timedatectl set-timezone America/Sao_Paulo;;
+ "Ajustar data e hora")
+ day=$(zenity --calendar --date-format=%Y-%m-%d) || exit 0
+ time=$(zenity --entry --title="Hora" --text="Hora no formato HH:MM:SS" --entry-text="$(date +%H:%M:%S)") || exit 0
+ pkexec timedatectl set-ntp false && pkexec timedatectl set-time "$day $time";;
+esac
+EOF
+cat > "$D/usr/local/bin/flex-session" <<'EOF'
+#!/bin/sh
+sleep 3
+xfconf-query -c xfce4-panel -p /panels -n -a -t int -s 1 || true
+xfconf-query -c xfwm4 -p /general/use_compositing -s true || true
+xfconf-query -c xfwm4 -p /general/frame_opacity -n -t int -s 95 || true
+gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ zoom-enabled true || true
+gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ zoom-percent 130 || true
+gsettings set net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ icon-size 40 || true
+if grep -qw 'boot=live' /proc/cmdline && command -v debian-installer-launcher >/dev/null; then
+ desktop=$(xdg-user-dir DESKTOP)
+ mkdir -p "$desktop"
+ cp /usr/share/applications/flex-install.desktop "$desktop/"
+ chmod +x "$desktop/flex-install.desktop"
+fi
+exec plank
+EOF
+for entry in 'flex-control|Central de controle|flex-control|preferences-system' 'flex-clock|Data e hora|flex-clock|preferences-system-time'; do
+ IFS='|' read -r id name cmd icon <<< "$entry"
+ printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\nIcon=%s\nTerminal=false\nCategories=Settings;\n' "$name" "$cmd" "$icon" > "$D/usr/share/applications/$id.desktop"
+done
+cat > "$D/usr/share/applications/flex-install.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Instalar no disco
+Exec=debian-installer-launcher
+Icon=system-software-install
+Terminal=false
+NoDisplay=true
+EOF
+for app in flex-finder flex-browser flex-store flex-settings flex-control; do
+ printf '[PlankDockItemPreferences]\nLauncher=file:///usr/share/applications/%s.desktop\n' "$app" > "$S/plank/dock1/launchers/$app.dockitem"
+done
+cat > "$S/autostart/flex-session.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Flex Dock
+Exec=flex-session
+OnlyShowIn=XFCE;
+EOF
+cp "$S/autostart/flex-session.desktop" "$D/etc/xdg/autostart/"
+chmod 755 "$D/usr/local/bin/"flex-*
