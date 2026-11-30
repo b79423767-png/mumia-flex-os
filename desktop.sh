@@ -3,7 +3,7 @@ set -euo pipefail
 D="$1"
 S="$D/etc/skel/.config"
 X="$S/xfce4/xfconf/xfce-perchannel-xml"
-mkdir -p "$X" "$S/autostart" "$S/gtk-3.0" "$D/usr/share/backgrounds/mumia" "$D/usr/share/icons/hicolor/scalable/apps" "$D/usr/share/applications" "$D/usr/local/bin" "$D/etc/lightdm/lightdm.conf.d" "$D/etc/lightdm" "$D/etc/default" "$D/etc/systemd/system/graphical.target.wants"
+mkdir -p "$X" "$S/autostart" "$S/gtk-3.0" "$D/usr/share/backgrounds/mumia" "$D/usr/share/icons/hicolor/scalable/apps" "$D/usr/share/applications" "$D/usr/local/bin" "$D/etc/lightdm/lightdm.conf.d" "$D/etc/lightdm" "$D/etc/default" "$D/etc/systemd/system/multi-user.target.wants"
 cat > "$D/usr/share/backgrounds/mumia/aurora.svg" <<'EOF'
 <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
 <defs><linearGradient id="sky" x2="0.9" y2="1"><stop stop-color="#172c64"/><stop offset=".48" stop-color="#5d80c7"/><stop offset="1" stop-color="#f5b9ba"/></linearGradient><linearGradient id="wave" x2=".8" y2="1"><stop stop-color="#eef3ff"/><stop offset=".45" stop-color="#92a7ec"/><stop offset="1" stop-color="#614caa"/></linearGradient><linearGradient id="front" x2=".9" y2="1"><stop stop-color="#4758b2"/><stop offset="1" stop-color="#17284f"/></linearGradient></defs>
@@ -118,6 +118,7 @@ printf 'LANG=pt_BR.UTF-8\n' > "$D/etc/default/locale"
 cat > "$D/usr/local/bin/flex-smoke" <<'EOF'
 #!/bin/sh
 set -eu
+exec > /dev/ttyS0 2>&1
 [ "$(dpkg --print-architecture)" = i386 ]
 for app in firefox-esr thunar synaptic-pkexec xfce4-settings-manager lightdm plank flex-control flex-clock flex-install debian-installer-launcher mousepad ristretto file-roller xfce4-taskmanager nm-connection-editor pavucontrol blueman-manager xfce4-display-settings xfce4-power-manager-settings; do command -v "$app" >/dev/null; done
 for file in /usr/share/backgrounds/mumia/aurora.svg \
@@ -128,29 +129,42 @@ for file in /usr/share/backgrounds/mumia/aurora.svg \
  /usr/share/applications/flex-install.desktop; do
  [ -s "$file" ]
 done
-systemctl is-active --quiet lightdm
-for attempt in $(seq 1 120); do
+for attempt in $(seq 1 180); do
  if [ -f /home/flex/.cache/flex-smoke-ok ]; then
-  printf 'FLEX_GRAPHICAL_OK\\n' > /dev/ttyS0
+  systemctl is-active --quiet lightdm
+  cat /home/flex/.cache/flex-smoke.log
+  printf 'FLEX_SMOKE_OK\n'
+  exit 0
+ fi
+ if [ -f /home/flex/.cache/flex-smoke-failed ]; then
   break
  fi
  sleep 2
 done
-[ -f /home/flex/.cache/flex-smoke-ok ]
-printf 'FLEX_SMOKE_OK\n' > /dev/ttyS0
+printf 'Flex graphical verification timed out or failed\n'
+systemctl --no-pager status lightdm || true
+journalctl -b -u lightdm --no-pager -n 40 || true
+for file in /var/log/lightdm/lightdm.log /var/log/lightdm/x-0.log /home/flex/.cache/flex-smoke.log; do
+ if [ -r "$file" ]; then
+  printf '\n--- %s ---\n' "$file"
+  tail -n 60 "$file"
+ fi
+done
+printf 'FLEX_SMOKE_FAILED\n'
+exit 1
 EOF
 cat > "$D/etc/systemd/system/flex-smoke.service" <<'EOF'
 [Unit]
 Description=Flex automated boot smoke test
 ConditionKernelCommandLine=flex-smoke=1
-After=display-manager.service
+After=live-config.service
 [Service]
-Type=oneshot
+Type=simple
 ExecStart=/usr/local/bin/flex-smoke
 [Install]
-WantedBy=graphical.target
+WantedBy=multi-user.target
 EOF
-ln -s ../flex-smoke.service "$D/etc/systemd/system/graphical.target.wants/flex-smoke.service"
+ln -s ../flex-smoke.service "$D/etc/systemd/system/multi-user.target.wants/flex-smoke.service"
 chmod 755 "$D/usr/local/bin/"flex-*
 
 mkdir -p "$D/etc/firefox-esr" "$D/etc/sysctl.d"
@@ -358,7 +372,9 @@ wait_for_window() {
 }
 
 mkdir -p "$HOME/.cache"
-exec >> "$HOME/.cache/flex-smoke.log" 2>&1
+exec > "$HOME/.cache/flex-smoke.log" 2>&1
+trap 'if [ "$?" -ne 0 ]; then touch "$HOME/.cache/flex-smoke-failed"; fi' EXIT
+printf "Waiting for the desktop shortcut and Plank\n"
 for attempt in $(seq 1 30); do
  if [ -x "$(xdg-user-dir DESKTOP)/flex-install.desktop" ] && pgrep -u "$(id -u)" -x plank >/dev/null; then
   break
@@ -368,10 +384,13 @@ done
 test -x "$(xdg-user-dir DESKTOP)/flex-install.desktop"
 pgrep -u "$(id -u)" -x plank >/dev/null
 
+printf "Opening Thunar\n"
 thunar "$HOME" &
 wait_for_window thunar
+printf "Opening Mousepad\n"
 mousepad &
 wait_for_window mousepad
+printf "Opening Firefox ESR\n"
 firefox-esr about:blank &
 wait_for_window firefox
 touch "$HOME/.cache/flex-smoke-ok"

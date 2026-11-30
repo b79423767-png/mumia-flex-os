@@ -35,15 +35,16 @@ jobs:
           kernel=$(find "$RUNNER_TEMP/flex-live" -maxdepth 1 -name 'vmlinuz*' | head -n 1)
           initrd=$(find "$RUNNER_TEMP/flex-live" -maxdepth 1 -name 'initrd*' | head -n 1)
           test -n "$kernel" && test -n "$initrd"
-          qemu-system-i386 -machine pc -cpu qemu32 -m 2048 -smp 2 -cdrom "$iso" -kernel "$kernel" -initrd "$initrd" -append "boot=live components locales=pt_BR.UTF-8 keyboard-layouts=br username=flex console=ttyS0 flex-smoke=1" -display none -serial file:"$RUNNER_TEMP/flex-boot.log" -monitor none -no-reboot &
+          qemu-system-i386 -machine pc -cpu qemu32 -m 2048 -smp 2 -cdrom "$iso" -kernel "$kernel" -initrd "$initrd" -append "boot=live components locales=pt_BR.UTF-8 keyboard-layouts=br username=flex hostname=mumia-flex console=ttyS0 console=tty0 flex-smoke=1" -vga std -display none -serial file:"$RUNNER_TEMP/flex-boot.log" -monitor none -no-reboot &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 120); do
             if grep -q FLEX_SMOKE_OK "$RUNNER_TEMP/flex-boot.log"; then exit 0; fi
+            if grep -q FLEX_SMOKE_FAILED "$RUNNER_TEMP/flex-boot.log"; then break; fi
             kill -0 "$pid" || break
             sleep 5
           done
-          tail -n 100 "$RUNNER_TEMP/flex-boot.log" || true
+          tail -n 220 "$RUNNER_TEMP/flex-boot.log" || true
           exit 1
       - uses: actions/upload-artifact@v4
         if: always()
